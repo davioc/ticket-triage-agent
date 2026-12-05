@@ -1,0 +1,15 @@
+# Direct dependencies only; transitive packages are resolved by pip.
+# Install with: python -m pip install -r requirements.txt
+
+# Runtime
+fastapi==0.141.1
+uvicorn[standard]==0.53.0      # --reload needs watchfiles/httptools
+pydantic==2.13.5
+pydantic-settings==2.15.0
+openai==1.109.1                # OpenAI-compatible client; works against Ollama too
+
+# Test / tooling
+pytest==9.1.1
+httpx==0.28.1                  # required by fastapi.testclient
+black==26.5.1
+flake8==7.3.0
