@@ -96,6 +96,7 @@ def normalize_github_event(payload: Dict[str, Any], delivery_id: str) -> TicketE
         body=str(issue.get("body") or ""),
         labels=labels,
         delivery_id=delivery_id,
+        repo=repo,
     )
 
 
