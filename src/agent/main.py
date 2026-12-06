@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from src.agent import __version__
+from src.agent import fixpr
 from src.agent.classifier import ClassifierError
 from src.agent.codecheck import GitHubChangesClient
 from src.agent.config import AgentSettings
@@ -27,6 +28,7 @@ from src.agent.webhooks import (
     SIGNATURE_PREFIXES,
     WebhookRejected,
     delivery_ledger,
+    event_store,
     is_actionable,
     parse_body,
     verify_signature,
@@ -50,7 +52,10 @@ SOURCE_SPECS: Dict[str, Dict[str, Any]] = {
 }
 
 
-def create_app(agent_settings: Optional[AgentSettings] = None) -> FastAPI:
+def create_app(
+    agent_settings: Optional[AgentSettings] = None,
+    pr_client: Optional[fixpr.PullRequestClient] = None,
+) -> FastAPI:
     """Build the app; tests inject settings, production reads the environment."""
     settings = agent_settings if agent_settings is not None else AgentSettings()
 
@@ -67,6 +72,11 @@ def create_app(agent_settings: Optional[AgentSettings] = None) -> FastAPI:
     changes_client = (
         GitHubChangesClient(settings.github_token) if settings.github_token else None
     )
+    # The fix-PR route opens draft PRs through the same token; tests inject a
+    # fake client so no route ever reaches the network.
+    fixpr_client = pr_client
+    if fixpr_client is None and settings.github_token:
+        fixpr_client = fixpr.GitHubPullRequestClient(settings.github_token)
 
     @app.exception_handler(WebhookRejected)
     async def rejected(request: Request, exc: WebhookRejected) -> JSONResponse:
@@ -177,6 +187,8 @@ def create_app(agent_settings: Optional[AgentSettings] = None) -> FastAPI:
             logger.warning("classification failed for %s: %s", event.ticket_id, exc)
             return JSONResponse(status_code=502, content={"reason": str(exc)})
         logger.info("triaged %s as %s", event.ticket_id, report.severity)
+        # Remember the pair: the fix-PR route points at tickets by id later.
+        event_store().record(event, report)
         return JSONResponse(
             status_code=200,
             content={
@@ -187,6 +199,54 @@ def create_app(agent_settings: Optional[AgentSettings] = None) -> FastAPI:
                 "report": report.model_dump(),
             },
         )
+
+    @app.post("/api/v1/fix-pr", summary="Open a draft revert PR for a triaged ticket")
+    async def open_fix_pr(payload: Dict[str, Any]) -> JSONResponse:
+        # The route is explicit on purpose: nothing opens a PR by itself, so a
+        # human has to point at a ticket and ask for the proposal to land.
+        ticket_id = str(payload.get("ticket_id") or "")
+        if not ticket_id:
+            return JSONResponse(
+                status_code=400, content={"reason": "ticket_id is required"}
+            )
+        entry = event_store().get(ticket_id)
+        if entry is None:
+            return JSONResponse(
+                status_code=404,
+                content={
+                    "reason": (
+                        f"no triaged ticket {ticket_id!r} on file; "
+                        "ingest a delivery first"
+                    )
+                },
+            )
+        event, report = entry
+        if report.code_change is None or report.fix_proposal is None:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "reason": (f"ticket {ticket_id!r} has no correlated change on file")
+                },
+            )
+        if fixpr_client is None:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "reason": "no GitHub token configured; fix PRs cannot be opened"
+                },
+            )
+        try:
+            result = fixpr.open_fix_pr(
+                event, report.code_change, report.fix_proposal, fixpr_client
+            )
+        except fixpr.InversionError as exc:
+            logger.warning("revert refused for %s: %s", ticket_id, exc.reason)
+            return JSONResponse(status_code=422, content={"reason": exc.reason})
+        except fixpr.FixPrRefused as exc:
+            logger.warning("fix PR refused for %s: %s", ticket_id, exc.reason)
+            return JSONResponse(status_code=409, content={"reason": exc.reason})
+        logger.info("opened draft fix PR for %s on %s", ticket_id, result["branch"])
+        return JSONResponse(status_code=200, content={"ticket_id": ticket_id, **result})
 
     return app
 

@@ -161,3 +161,37 @@ def delivery_ledger() -> DeliveryLedger:
     if not hasattr(delivery_ledger, "_ledger"):
         delivery_ledger._ledger = DeliveryLedger()
     return delivery_ledger._ledger
+
+
+class EventStore:
+    """Recently triaged events, keyed by ticket id.
+
+    The fix-PR endpoint points at tickets by id, so the agent has to remember
+    what it already triaged. Capped like the ledger, so a long-lived process
+    cannot grow without bound.
+    """
+
+    def __init__(self, max_entries: int = 500):
+        self._recent: "OrderedDict[str, tuple]" = OrderedDict()
+        self._max_entries = max_entries
+
+    def record(self, event: TicketEvent, report) -> None:
+        """Remember one triaged event and its report under the ticket id."""
+        self._recent[event.ticket_id] = (event, report)
+        self._recent.move_to_end(event.ticket_id)
+        while len(self._recent) > self._max_entries:
+            self._recent.popitem(last=False)
+
+    def get(self, ticket_id: str):
+        """The stored ``(event, report)`` pair, or None when never triaged."""
+        entry = self._recent.get(ticket_id)
+        if entry is not None:
+            self._recent.move_to_end(ticket_id)
+        return entry
+
+
+def event_store() -> EventStore:
+    """The process-wide store the ingest and fix-PR routes share."""
+    if not hasattr(event_store, "_store"):
+        event_store._store = EventStore()
+    return event_store._store
