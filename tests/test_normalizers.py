@@ -24,6 +24,7 @@ def test_github_normalizer_maps_issue_fields():
     assert event.title == "Payments timing out"
     assert event.labels == ["perf", "sev2"]
     assert event.delivery_id == "d-7"
+    assert event.repo == "davioc/shop"
 
 
 def test_linear_normalizer_maps_data_fields():
@@ -42,3 +43,4 @@ def test_linear_normalizer_maps_data_fields():
     assert event.ticket_id == "LIN-5"
     assert event.body == "connection refused"
     assert event.labels == ["infra"]
+    assert event.repo == ""

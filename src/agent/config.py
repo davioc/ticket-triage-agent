@@ -24,3 +24,9 @@ class AgentSettings(BaseSettings):
     # an endpoint that cannot verify a delivery is not a webhook endpoint.
     github_webhook_secret: str = ""
     linear_webhook_secret: str = ""
+
+    # Code-change check: the token lets the agent read recent commits from
+    # GitHub for the repo a ticket names. Without one the check stays silent
+    # rather than failing a triage that never asked for it.
+    github_token: str = ""
+    codecheck_window_days: int = 14

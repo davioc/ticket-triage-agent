@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from src.agent import __version__
 from src.agent.classifier import ClassifierError
+from src.agent.codecheck import GitHubChangesClient
 from src.agent.config import AgentSettings
 from src.agent.pipeline import triage
 from src.agent.webhooks import (
@@ -61,6 +62,12 @@ def create_app(agent_settings: Optional[AgentSettings] = None) -> FastAPI:
 
     app = FastAPI(title="Ticket Triage Agent", version=__version__)
 
+    # The code-change check reads GitHub only when a token is configured;
+    # without one the report stays silent about causes rather than failing.
+    changes_client = (
+        GitHubChangesClient(settings.github_token) if settings.github_token else None
+    )
+
     @app.exception_handler(WebhookRejected)
     async def rejected(request: Request, exc: WebhookRejected) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content={"reason": exc.reason})
@@ -74,6 +81,7 @@ def create_app(agent_settings: Optional[AgentSettings] = None) -> FastAPI:
         return {
             "status": "ok",
             "mode": settings.mode,
+            "codecheck": bool(settings.github_token),
             "sources": sorted(
                 secret_for(s) and s for s in SOURCE_SPECS if secret_for(s)
             ),
@@ -164,7 +172,7 @@ def create_app(agent_settings: Optional[AgentSettings] = None) -> FastAPI:
 
         # 7. Classify and answer. A model that cannot answer is a 502, not a crash.
         try:
-            report = triage(event, settings)
+            report = triage(event, settings, changes_client)
         except ClassifierError as exc:
             logger.warning("classification failed for %s: %s", event.ticket_id, exc)
             return JSONResponse(status_code=502, content={"reason": str(exc)})

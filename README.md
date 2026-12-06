@@ -7,9 +7,10 @@ deliveries into severity verdicts with a recommended action attached.
 A tracker (GitHub issues today, Linear alongside) delivers a webhook. The agent
 verifies it, normalizes it into one event shape, classifies severity — through a
 deterministic mock or a local model over Ollama — and answers with a report that
-says what a human should do next. The roadmap past this scaffold adds a
-code-change check and a fix-as-pull-request proposal, reusing the triage engine's
-pipeline ideas without importing the engine itself.
+says what a human should do next. The code-change check and its fix proposal
+ship now: when a recent commit in the ticket's repo explains the ticket, the
+report names the suspect change and sketches the fix. Opening that fix as a
+pull request is the roadmap past this scaffold.
 
 ## Provenance
 
@@ -50,7 +51,8 @@ Invoke-RestMethod http://127.0.0.1:8003/api/v1/webhooks
 
 Set `AGENT_MODE=ollama` (and `AGENT_OLLAMA_MODEL`, `AGENT_OLLAMA_BASE_URL` as
 needed) to route verdicts through a local model server instead of the keyword
-tiers.
+tiers. Set `AGENT_GITHUB_TOKEN` to let the code-change check read recent commits
+for the repos tickets name; without one the check stays silent.
 
 ## Layout
 
@@ -60,6 +62,7 @@ tiers.
 | `src/agent/schema.py` | `TicketEvent` in, `TicketReport` out |
 | `src/agent/webhooks.py` | verification helpers, normalizers, delivery ledger |
 | `src/agent/classifier.py` | mock tiers and the Ollama verdict path |
+| `src/agent/codecheck.py` | recent-commit correlation and the fix sketch |
 | `src/agent/pipeline.py` | event to report, severity to recommended action |
 | `src/agent/main.py` | the FastAPI surface |
 
