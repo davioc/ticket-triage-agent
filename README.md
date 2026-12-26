@@ -5,8 +5,8 @@ that service turns log bursts into incident reports; this one turns tracker
 deliveries into severity verdicts with a recommended action attached.
 
 A tracker (GitHub issues today, Linear alongside) delivers a webhook. The agent
-verifies it, normalizes it into one event shape, classifies severity — through a
-deterministic mock or a local model over Ollama — and answers with a report that
+verifies it, normalizes it into one event shape, classifies severity (through a
+deterministic mock or a local model over Ollama) and answers with a report that
 says what a human should do next. The code-change check and its fix proposal
 ship now: when a recent commit in the ticket's repo explains the ticket, the
 report names the suspect change and sketches the fix. `POST /api/v1/fix-pr`
