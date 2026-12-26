@@ -1,3 +1,6 @@
+# CI mirrors .github/workflows/main.yml in davioc/incident-triage-engine
+# (the sibling repo). Kept self-contained by design (copied, not shared),
+# with lint targets adapted to this repo's layout (src and tests only).
 name: CI
 
 on:
