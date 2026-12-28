@@ -54,7 +54,10 @@ Set `AGENT_MODE=ollama` (and `AGENT_OLLAMA_MODEL`, `AGENT_OLLAMA_BASE_URL` as
 needed) to route verdicts through a local model server instead of the keyword
 tiers. Set `AGENT_GITHUB_TOKEN` to let the code-change check read recent commits
 for the repos tickets name and `POST /api/v1/fix-pr` open draft PRs; without one
-the check stays silent and fix PRs cannot be opened.
+the check stays silent and fix PRs cannot be opened. Set
+`AGENT_AFTERACTION_URL` (and `AGENT_AFTERACTION_TOP_K` as needed) to let fix
+proposals cite after-action-rca postmortems for the ticket's own words; without
+one the proposals go out uncited.
 
 ## Layout
 
@@ -66,6 +69,7 @@ the check stays silent and fix PRs cannot be opened.
 | `src/agent/classifier.py` | mock tiers and the Ollama verdict path |
 | `src/agent/codecheck.py` | recent-commit correlation and the fix sketch |
 | `src/agent/fixpr.py` | patch inversion and the draft-PR opening |
+| `src/agent/search_client.py` | read-only `/search` retrieval for citations |
 | `src/agent/pipeline.py` | event to report, severity to recommended action |
 | `src/agent/main.py` | the FastAPI surface |
 

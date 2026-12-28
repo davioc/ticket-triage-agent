@@ -30,3 +30,9 @@ class AgentSettings(BaseSettings):
     # rather than failing a triage that never asked for it.
     github_token: str = ""
     codecheck_window_days: int = 14
+
+    # Postmortem citations: the base URL of the after-action-rca instance whose
+    # /search ranks stored postmortems for a ticket's words. Empty keeps the
+    # agent self-contained: proposals go out uncited rather than failing.
+    afteraction_url: str = ""
+    afteraction_top_k: int = 3

@@ -48,6 +48,19 @@ class CodeChange(BaseModel):
     evidence: List[str] = Field(default_factory=list)
 
 
+class PostmortemCitation(BaseModel):
+    """One after-action-rca hit a fix proposal cites as prior art.
+
+    The fields are the citation parts a reviewer needs: which stored document
+    matched, its title, how strongly, and the excerpt the match came from.
+    """
+
+    file_path: str
+    title: str = ""
+    score: float = 0.0
+    excerpt: str = ""
+
+
 class FixProposal(BaseModel):
     """The fix the agent would propose if a human accepted the correlation.
 
@@ -59,6 +72,8 @@ class FixProposal(BaseModel):
     files: List[str] = Field(default_factory=list)
     patch_outline: List[str] = Field(default_factory=list)
     rationale: str = ""
+    # Empty unless the agent was pointed at an after-action-rca instance.
+    citations: List[PostmortemCitation] = Field(default_factory=list)
 
 
 class TicketReport(BaseModel):
