@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 
 from src.agent import __version__
 from src.agent import fixpr
+from src.agent import search_client
 from src.agent.classifier import ClassifierError
 from src.agent.codecheck import GitHubChangesClient
 from src.agent.config import AgentSettings
@@ -77,6 +78,13 @@ def create_app(
     fixpr_client = pr_client
     if fixpr_client is None and settings.github_token:
         fixpr_client = fixpr.GitHubPullRequestClient(settings.github_token)
+    # Postmortem citations read after-action-rca only when a base URL is
+    # configured; without one the proposals go out uncited rather than failing.
+    search = (
+        search_client.HttpSearchClient(settings.afteraction_url)
+        if settings.afteraction_url
+        else None
+    )
 
     @app.exception_handler(WebhookRejected)
     async def rejected(request: Request, exc: WebhookRejected) -> JSONResponse:
@@ -92,6 +100,7 @@ def create_app(
             "status": "ok",
             "mode": settings.mode,
             "codecheck": bool(settings.github_token),
+            "postmortem_citations": bool(settings.afteraction_url),
             "sources": sorted(
                 secret_for(s) and s for s in SOURCE_SPECS if secret_for(s)
             ),
@@ -182,7 +191,7 @@ def create_app(
 
         # 7. Classify and answer. A model that cannot answer is a 502, not a crash.
         try:
-            report = triage(event, settings, changes_client)
+            report = triage(event, settings, changes_client, search)
         except ClassifierError as exc:
             logger.warning("classification failed for %s: %s", event.ticket_id, exc)
             return JSONResponse(status_code=502, content={"reason": str(exc)})

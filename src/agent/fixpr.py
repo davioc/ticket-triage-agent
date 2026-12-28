@@ -282,6 +282,18 @@ def proposal_body(event: TicketEvent, change: CodeChange, proposal: FixProposal)
     outline = "\n".join(
         f"{index}. {step}" for index, step in enumerate(proposal.patch_outline, start=1)
     )
+    citations = ""
+    if proposal.citations:
+        lines = "\n".join(
+            f"- {citation.title or citation.file_path} "
+            f"({citation.file_path}, score {citation.score:.2f}): {citation.excerpt}"
+            for citation in proposal.citations
+        )
+        citations = (
+            "\n## Related postmortems\n\n"
+            "Retrieved from after-action-rca for this ticket's own words:\n\n"
+            f"{lines}\n"
+        )
     return (
         f"## Why\n\n{proposal.rationale}\n\n"
         f"## What this PR carries\n\n"
@@ -293,6 +305,7 @@ def proposal_body(event: TicketEvent, change: CodeChange, proposal: FixProposal)
         f"- landed: {change.committed_at or 'unknown'}\n"
         f"- files touched: {files}\n\n"
         f"## Outline for the reviewer\n\n{outline}\n"
+        f"{citations}"
     )
 
 
