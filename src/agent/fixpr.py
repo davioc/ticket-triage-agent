@@ -263,7 +263,17 @@ class GitHubPullRequestClient:
             },
         )
         commit.raise_for_status()
-        return str(commit.json().get("sha") or "")
+        new_sha = str(commit.json().get("sha") or "")
+        # A commit object moves nothing on its own: the branch ref has to point
+        # at it, or the pull request sees no commits between base and head.
+        updated = httpx.patch(
+            f"{self._base_url}/repos/{repo}/git/refs/heads/{branch}",
+            json={"sha": new_sha},
+            headers=self._headers(),
+            timeout=10.0,
+        )
+        updated.raise_for_status()
+        return new_sha
 
     def open_draft_pr(
         self, repo: str, base: str, head: str, title: str, body: str
